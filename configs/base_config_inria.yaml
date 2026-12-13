@@ -1,0 +1,170 @@
+# 清理后的WHU Building数据集配置
+# 移除无效组件，专注于跨域泛化评估
+
+data:
+  dataset: inria
+  root_dir: data
+  image_size: 512
+  num_workers: 4
+  load_text_features: true
+
+datasets:
+  inria:
+    root_dir: data/inria
+    train_samples: -1  # -1表示使用全部样本
+    description: "WHU Building数据集 - 中国城市建筑物"
+
+model:
+  backbone:
+    name: unet
+    in_channels: 3
+    base_channels: 64
+    bilinear: true
+    dropout: 0.1
+
+  segmentation_head:
+    num_classes: 1
+
+  # 多模态对齐方法配置
+  simple:
+    image_channels: 512
+    text_dim: 2048
+    output_dim: 512
+    dropout: 0.1
+
+  dynamic:
+    image_channels: 512
+    text_dim: 2048
+    embed_dim: 256
+    num_attention_heads: 8
+    dropout: 0.1
+    use_layer_norm: true
+
+  generative:
+    image_channels: 512
+    text_dim: 2048
+    latent_dim: 256
+    hidden_dim: 384
+    num_layers: 3
+    dropout: 0.1
+    use_vae: true
+
+  # +++ CMCE 配置 (稳定优化版 - Stable & Optimized Version, 原V5) +++
+  # CMCE 核心理念:
+  # 1. 稳定性优先：移除自适应模块，使用固定优化参数
+  # 2. 折中策略：取 V3/V4 之间的中间值
+  # 3. 效率优化：配合100轮训练和改进的学习率调度
+  cmce:
+    # 对应 UNet 的多尺度特征层
+    scale_channels: [256, 512, 512, 512]
+    feature_keys: ['encoder_2', 'encoder_3', 'encoder_4', 'bottleneck']
+
+    # 核心参数
+    hidden_dim: 256
+    num_heads: 4
+    num_anchors: 3
+
+    # 迭代参数
+    max_iterations: 2
+    convergence_threshold: 0.02
+
+    # CMCE 折中参数（V3/V4 之间）
+    dropout: 0.11             # CMCE: V3=0.12, V4=自适应 → 0.11
+    residual_scale: 0.03      # CMCE: V3=0.06, V4=自适应 → 0.07
+    confidence_baseline: 0.65
+
+    # CMCE 文本约束（更保守）
+    max_text_change_ratio: 0.12   # CMCE: V3=0.15 → 0.12 (更保守)
+    text_consistency_weight: 0.025  # CMCE: V3=0.03, V4=0.02 → 0.025
+
+    # NDGC 融合
+    use_deformable: true
+
+    # 模块参数
+    learnable_fusion: true
+    learnable_affinity: true
+
+    # 损失权重
+    coherence_loss_weight: 0.1
+    refinement_loss_weight: 0.05
+    convergence_loss_weight: 0.02
+
+  # +++ DACA 配置 (Dynamic Anchor-aware Cross-modal Alignment - NEW) +++
+  # 核心创新：
+  # 1. 动态语义锚点自适应（2-5个锚点，根据样本复杂度）
+  # 2. 金字塔式跨模态注意力（top-down + bottom-up + cross-modal）
+  # 3. 三重对比学习（多尺度 + 负样本 + 跨域）
+  # 4. 不确定性引导的自适应融合
+  # 目标：Val IoU > 91.0%, Test IoU > 90.5%, Gap < 1.0%
+  daca:
+    # 多尺度特征层
+    scale_channels: [256, 512, 512, 512]
+    feature_keys: ['encoder_2', 'encoder_3', 'encoder_4', 'bottleneck']
+
+    # 核心参数
+    hidden_dim: 256
+    num_heads: 4
+    max_anchors: 5              # 最大锚点数量（会动态调整到2-5）
+
+    # 正则化参数（比CMCE更轻，因为有动态复杂度控制）
+    dropout: 0.10               # DACA: 0.10 (vs CMCE 0.11)
+
+    # 对比学习参数
+    temperature: 0.07           # 对比学习温度
+    contrastive_weight: 0.1     # 对比学习损失权重
+    complexity_reg_weight: 0.02 # 复杂度正则化权重（鼓励使用更少锚点）
+
+  # 注意力门控参数 (用于旧的对齐方式)
+  attn_gate_alpha: 0.6
+  attn_gate_beta: 0.4
+
+training:
+  learning_rate: 0.0001
+  weight_decay: 0.00025     # Deep V3: 进一步提升正则化 (0.0002 → 0.00025)
+  num_epochs: 100           # CMCE: 从150减少到100轮（效率优化）
+  batch_size: 2
+  val_batch_size: 2
+  injection_warmup_epochs: 10
+
+  # CMCE 学习率调度优化（核心创新点）
+  scheduler_type: "cosine_warmup"  # CMCE: 新增，可选 "cosine_warmup" 或 "cosine_restarts"
+  warmup_epochs: 5           # CMCE: 新增，warmup 轮数
+  scheduler_t0: 30           # CMCE: 从15增加到30（更长的周期）
+  scheduler_tmult: 1         # CMCE: 从2改为1（固定周期，不增长）
+  min_lr: 0.000001
+
+# 简化的数据增强配置 (D1: 轻度增强优化)
+augmentation:
+  horizontal_flip: 0.5      # 保持不变
+  vertical_flip: 0.2        # D1: 从0增加到0.2 (建筑物方向多样性)
+  rotation_degrees: 12      # D1: 从10增加到12 (+20%)
+  color_jitter:
+    brightness: 0.11        # D1: 从0.1增加到0.11 (+10%)
+    contrast: 0.11          # D1: 从0.1增加到0.11 (+10%)
+    saturation: 0.09        # D1: 从0.08增加到0.09 (+12.5%)
+    hue: 0.035              # D1: 从0.03增加到0.035 (+16.7%)
+  gaussian_blur: 0.06       # D1: 从0.05增加到0.06 (+20%)
+
+# 评估指标
+metrics:
+  primary_metric: iou
+  compute_metrics:
+    - iou
+    - f1
+    - precision
+    - recall
+  binary_threshold: 0.5
+
+# 实验配置
+experiment:
+  name: "inria_cross_domain_cleaned"
+  version: "v2.0"
+  description: "清理后的INRIA数据集训练，专注于跨域泛化评估"
+  random_seed: 42
+  save_model_weights: true
+
+# 日志配置
+logging:
+  level: INFO
+  save_logs: true
+  log_frequency: 50
