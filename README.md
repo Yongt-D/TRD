@@ -1,9 +1,11 @@
 # Task Rule Distillation (TRD)
 
-Official PyTorch implementation for the *Remote Sensing* (MDPI, 2026) article:
+Official PyTorch implementation for the ***Remote Sensing*** (MDPI, 2026) article:
 
 > **Task Rule Distillation for Text Conditioned Building Extraction in Unseen Cities**  
-> Pan Jiang, Liang Liu, Xinchen Gu, Tao Yuan, Xuefeng Gao, Ziyi Zhou, Jialun Cai, and Yongtao Deng\*
+> Pan Jiang, Liang Liu, Xinchen Gu, Tao Yuan, Xuefeng Gao, Ziyi Zhou, Jialun Cai, and Yongtao Deng\*  
+> *Remote Sensing* **2026**, *18*(24), 4326 | Published: 14 December 2026  
+> **Paper**: https://www.mdpi.com/2072-4292/18/24/4326 | **PDF**: https://www.mdpi.com/2072-4292/18/24/4326/pdf | **DOI**: https://doi.org/10.3390/rs18244326
 
 ## Overview
 
@@ -79,11 +81,17 @@ If you find this code or benchmark useful in your research, please cite:
 
 ```bibtex
 @article{jiang2026trd,
-  title   = {Task Rule Distillation for Text Conditioned Building Extraction in Unseen Cities},
-  author  = {Jiang, Pan and Liu, Liang and Gu, Xinchen and Yuan, Tao and Gao, Xuefeng and Zhou, Ziyi and Cai, Jialun and Deng, Yongtao},
-  journal = {Remote Sensing},
-  year    = {2026},
-  publisher = {MDPI}
+  title          = {Task Rule Distillation for Text Conditioned Building Extraction in Unseen Cities},
+  author         = {Jiang, Pan and Liu, Liang and Gu, Xinchen and Yuan, Tao and Gao, Xuefeng and Zhou, Ziyi and Cai, Jialun and Deng, Yongtao},
+  journal        = {Remote Sensing},
+  volume         = {18},
+  number         = {24},
+  article-number = {4326},
+  pages          = {4326},
+  year           = {2026},
+  publisher      = {MDPI},
+  doi            = {10.3390/rs18244326},
+  url            = {https://www.mdpi.com/2072-4292/18/24/4326}
 }
 ```
 
